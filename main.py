@@ -1,6 +1,6 @@
 """
 ضوّ (Dhaw) - بوت تليغرام لتتبع انقطاعات الكهرباء بتونس
-MVP - Day 1 & 2
+MVP - نسخة محدثة بالولايات والمعتمديات
 """
 
 import os
@@ -19,21 +19,65 @@ from telegram.ext import (
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "8952717534:AAFQ_goWppU-qrzXBmVktDa_INGHfP3nw2w")
 
-# قائمة المناطق الرئيسية (زيد أو نقص حسب الحاجة)
-REGIONS = [
-    "تونس العاصمة",
-    "أريانة",
-    "بن عروس",
-    "منوبة",
-    "نابل",
-    "سوسة",
-    "صفاقس",
-    "المنستير",
-    "القيروان",
-    "بنزرت",
-    "قابس",
-    "قفصة",
-]
+# الولايات ومعتمدياتها (24 ولاية). القائمة قابلة للتعديل والإكمال يدويًا هنا.
+GOVERNORATES = {
+    "تونس": ["قرطاج", "باب البحر", "باب سويقة", "الكرم", "المنزه", "المرسى",
+              "حلق الوادي", "العمران", "العمران الأعلى", "الزهور", "السيجومي",
+              "الوردية", "جبل الجلود", "سيدي حسين", "سيدي البشير", "حي الخضراء",
+              "باردو", "المدينة", "الكبارية"],
+    "أريانة": ["أريانة المدينة", "رواد", "سكرة", "سيدي ثابت", "قلعة الأندلس",
+               "المنيهلة", "التضامن", "الغزالة"],
+    "بن عروس": ["بن عروس", "رادس", "حمام الأنف", "حمام الشط", "مقرين", "المروج",
+                "فوشانة", "بومهل البساتين", "مرناق", "الزهراء"],
+    "منوبة": ["منوبة", "دوار هيشر", "التضامن", "وادي الليل", "طبربة",
+              "برج العامري", "الجديدة", "البطان"],
+    "نابل": ["نابل", "قربة", "منزل تميم", "دار شعبان الفهري", "بني خيار",
+             "الحمامات", "بوعرقوب", "سليمان", "منزل بوزلفة", "قليبية",
+             "الميدة", "هوارية", "تاكلسة", "الوسلاتية", "بني خلاد", "زاوية جديدي"],
+    "زغوان": ["زغوان", "الفحص", "ناصر الله", "بئر مشارقة", "الزريبة", "صواف"],
+    "بنزرت": ["بنزرت الشمالية", "بنزرت الجنوبية", "جرزونة", "ماطر", "سجنان",
+              "جومين", "غار الملح", "رأس الجبل", "العالية", "منزل جميل",
+              "عين قرمة", "تينجة", "منزل بورقيبة"],
+    "باجة": ["باجة الشمالية", "باجة الجنوبية", "نفزة", "تبرسق", "مجاز الباب",
+             "تيبار", "عمدون", "قوسة", "تستور"],
+    "جندوبة": ["جندوبة", "جندوبة الشمالية", "بوسالم", "طبرقة", "عين دراهم",
+               "فرنانة", "وادي مليز", "غار الدماء", "بلطة بوعوان"],
+    "الكاف": ["الكاف الغربية", "الكاف الشرقية", "الدهماني", "نبر", "الطويرف",
+              "الساقية", "جريصة", "سرس", "القلعة الخصبة", "القلعة الكبرى",
+              "تاجروين", "كسور"],
+    "سليانة": ["سليانة الشمالية", "سليانة الجنوبية", "بوعرادة", "الروحية",
+               "كسرى", "برقو", "مكثر", "الكريب", "قعفور", "سيدي بورويس"],
+    "القيروان": ["القيروان الشمالية", "القيروان الجنوبية", "الشبيكة", "حفوز",
+                 "نصر الله", "الوسلاتية", "الشراردة", "السبيخة", "بوحجلة",
+                 "حاجب العيون", "عقارب"],
+    "القصرين": ["القصرين الشمالية", "القصرين الجنوبية", "سبيطلة", "فوسانة",
+                "فريانة", "تالة", "حيدرة", "جدليان", "ماجل بلعباس", "سبيبة", "الشعاب"],
+    "سيدي بوزيد": ["سيدي بوزيد الشرقية", "سيدي بوزيد الغربية", "جلمة",
+                   "منزل بوزيان", "المزونة", "بئر الحفي", "سبالة أولاد عسكر",
+                   "سيدي علي بن عون", "أولاد حفوز", "المكناسي", "الرقاب", "السعدة"],
+    "قابس": ["قابس المدينة", "قابس الغربية", "قابس الجنوبية", "المطوية",
+             "غنوش", "منزل الحبيب", "الحامة", "متوة", "شنني"],
+    "مدنين": ["مدنين الشمالية", "مدنين الجنوبية", "بني خداش", "حومة السوق",
+              "ميدون", "أجيم", "جرجيس"],
+    "تطاوين": ["تطاوين الشمالية", "تطاوين الجنوبية", "غمراسن", "ذهيبة",
+               "بئر الأحمر", "الصمار"],
+    "قبلي": ["قبلي الشمالية", "قبلي الجنوبية", "دوز الشمالية", "دوز الجنوبية", "سوق الأحد"],
+    "توزر": ["توزر", "دقاش", "نفطة", "حزوة"],
+    "قفصة": ["قفصة الشمالية", "قفصة الجنوبية", "أم العرائس", "المتلوي",
+             "الرديف", "المظيلة", "السند", "القصر", "بلخير"],
+    "صفاقس": ["صفاقس المدينة", "صفاقس الغربية", "صفاقس الجنوبية", "ساقية الزيت",
+              "ساقية الدائر", "عقارب", "جبنيانة", "الحنشة", "بئر علي بن خليفة",
+              "منزل شاكر", "ثينة"],
+    "المهدية": ["المهدية", "بومرداس", "الجم", "أولاد الشامخ", "السواسي",
+                "ملولش", "شربان", "هبيرة", "الشابة", "قصور الساف", "سيدي علوان"],
+    "المنستير": ["المنستير", "ساحلين", "البقالطة", "جمال", "بنبلة", "زرمدين",
+                 "الوردانين", "طبلبة", "قصور هلال", "خنيس", "موناقية", "مساكن"],
+    "سوسة": ["سوسة المدينة", "سوسة الجنوبية", "سوسة رياض", "سوسة جوهرة",
+             "حمام سوسة", "أكودة", "القلعة الكبرى", "الزاوية القصيبة الثريات",
+             "بوفيشة", "النفيضة", "القلعة الصغرى", "سيدي بوعلي", "كندار"],
+}
+
+GOV_LIST = list(GOVERNORATES.keys())
 
 DB_PATH = "dhaw.db"
 
@@ -126,12 +170,35 @@ def get_subscribers(region: str):
 
 # ---------- أدوات مساعدة ----------
 
-def region_keyboard(prefix: str):
-    """يبني لوحة أزرار بالمناطق. prefix يحدد الأمر (report/status/sub)"""
-    buttons = [
-        [InlineKeyboardButton(region, callback_data=f"{prefix}:{region}")]
-        for region in REGIONS
-    ]
+def governorate_keyboard(action: str):
+    """الخطوة 1: عرض قائمة الولايات"""
+    buttons = []
+    row = []
+    for idx, gov in enumerate(GOV_LIST):
+        row.append(InlineKeyboardButton(gov, callback_data=f"gov:{action}:{idx}"))
+        if len(row) == 2:
+            buttons.append(row)
+            row = []
+    if row:
+        buttons.append(row)
+    return InlineKeyboardMarkup(buttons)
+
+
+def delegation_keyboard(action: str, gov_idx: int):
+    """الخطوة 2: عرض معتمديات الولاية المختارة"""
+    gov_name = GOV_LIST[gov_idx]
+    delegations = GOVERNORATES[gov_name]
+    buttons = []
+    row = []
+    for d_idx, delegation in enumerate(delegations):
+        row.append(
+            InlineKeyboardButton(delegation, callback_data=f"del:{action}:{gov_idx}:{d_idx}")
+        )
+        if len(row) == 2:
+            buttons.append(row)
+            row = []
+    if row:
+        buttons.append(row)
     return InlineKeyboardMarkup(buttons)
 
 
@@ -151,20 +218,21 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def report_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "اختار منطقتك:", reply_markup=region_keyboard("report")
+        "اختار ولايتك:", reply_markup=governorate_keyboard("report")
     )
 
 
 async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "اختار المنطقة اللي تحب تشوف حالتها:", reply_markup=region_keyboard("status")
+        "اختار ولاية المنطقة اللي تحب تشوف حالتها:",
+        reply_markup=governorate_keyboard("status"),
     )
 
 
 async def subscribe_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "اختار المنطقة اللي تحب تشترك فيها للتنبيهات:",
-        reply_markup=region_keyboard("sub"),
+        "اختار ولايتك للاشتراك بالتنبيهات:",
+        reply_markup=governorate_keyboard("sub"),
     )
 
 
@@ -173,8 +241,26 @@ async def subscribe_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-    action, region = query.data.split(":", 1)
+    parts = query.data.split(":")
+    level = parts[0]  # gov أو del
+    action = parts[1]
     user_id = query.from_user.id
+
+    if level == "gov":
+        gov_idx = int(parts[2])
+        gov_name = GOV_LIST[gov_idx]
+        await query.edit_message_text(
+            f"ولاية {gov_name} - اختار المعتمدية:",
+            reply_markup=delegation_keyboard(action, gov_idx),
+        )
+        return
+
+    # level == "del" -> اختيار نهائي
+    gov_idx = int(parts[2])
+    d_idx = int(parts[3])
+    gov_name = GOV_LIST[gov_idx]
+    delegation = GOVERNORATES[gov_name][d_idx]
+    region = f"{gov_name} - {delegation}"
 
     if action == "report":
         add_report(region, user_id)
@@ -182,7 +268,6 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"تم تسجيل تبليغك: انقطاع بـ {region} ✅\nشكرًا على المساهمة!"
         )
 
-        # تحقق من التبليغات الأخيرة لتفعيل تنبيه جماعي
         recent = get_recent_reports(region, minutes=15)
         unique_users = {r[0] for r in recent}
         if len(unique_users) >= 3:
