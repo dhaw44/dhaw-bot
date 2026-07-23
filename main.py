@@ -19,6 +19,9 @@ from telegram.ext import (
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "8952717534:AAFQ_goWppU-qrzXBmVktDa_INGHfP3nw2w")
 
+ADMIN_ID = 7775375745  # صاحب البوت - المخول باستخدام /reset
+REPORT_COOLDOWN_MINUTES = 10  # أقل مدة بين تبليغين لنفس المستخدم بنفس المنطقة
+
 # الولايات ومعتمدياتها (24 ولاية). القائمة قابلة للتعديل والإكمال يدويًا هنا.
 GOVERNORATES = {
     "تونس": ["قرطاج", "باب البحر", "باب سويقة", "الكرم", "المنزه", "المرسى",
@@ -67,7 +70,7 @@ GOVERNORATES = {
              "الرديف", "المظيلة", "السند", "القصر", "بلخير"],
     "صفاقس": ["صفاقس المدينة", "صفاقس الغربية", "صفاقس الجنوبية", "ساقية الزيت",
               "ساقية الدائر", "عقارب", "جبنيانة", "الحنشة", "بئر علي بن خليفة",
-              "منزل شاكر", "طينة"],
+              "منزل شاكر", "ثينة"],
     "المهدية": ["المهدية", "بومرداس", "الجم", "أولاد الشامخ", "السواسي",
                 "ملولش", "شربان", "هبيرة", "الشابة", "قصور الساف", "سيدي علوان"],
     "المنستير": ["المنستير", "ساحلين", "البقالطة", "جمال", "بنبلة", "زرمدين",
@@ -168,6 +171,43 @@ def get_subscribers(region: str):
     return rows
 
 
+def get_last_user_report_time(region: str, user_id: int):
+    """يرجع وقت آخر تبليغ لنفس المستخدم بنفس المنطقة (لمنع التكرار السريع)"""
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute(
+        "SELECT timestamp FROM reports WHERE region=? AND user_id=? ORDER BY timestamp DESC LIMIT 1",
+        (region, user_id),
+    )
+    row = c.fetchone()
+    conn.close()
+    return datetime.fromisoformat(row[0]) if row else None
+
+
+def get_stats():
+    """إحصائيات عامة لأمر /health"""
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT COUNT(*) FROM reports")
+    total_reports = c.fetchone()[0]
+    c.execute("SELECT COUNT(*) FROM subscriptions")
+    total_subs = c.fetchone()[0]
+    c.execute("SELECT timestamp FROM reports ORDER BY timestamp DESC LIMIT 1")
+    row = c.fetchone()
+    last_report = row[0] if row else None
+    conn.close()
+    return total_reports, total_subs, last_report
+
+
+def reset_all_data():
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("DELETE FROM reports")
+    c.execute("DELETE FROM subscriptions")
+    conn.commit()
+    conn.close()
+
+
 # ---------- أدوات مساعدة ----------
 
 def governorate_keyboard(action: str):
@@ -212,6 +252,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/report - بلّغ عن انقطاع بمنطقتك\n"
         "/status - شوف آخر التبليغات بمنطقة معينة\n"
         "/subscribe - اشترك بمنطقة عشان توصلك تنبيهات\n"
+        "/health - تأكد إن البوت شغال + إحصائيات عامة\n"
     )
     await update.message.reply_text(text)
 
@@ -234,6 +275,33 @@ async def subscribe_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "اختار ولايتك للاشتراك بالتنبيهات:",
         reply_markup=governorate_keyboard("sub"),
     )
+
+
+async def health_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    total_reports, total_subs, last_report = get_stats()
+    if last_report:
+        dt = datetime.fromisoformat(last_report)
+        minutes_ago = int((datetime.now() - dt).total_seconds() // 60)
+        last_report_text = f"قبل {minutes_ago} دقيقة" if minutes_ago > 0 else "الآن"
+    else:
+        last_report_text = "لا يوجد تبليغ بعد"
+
+    text = (
+        "✅ البوت شغال\n\n"
+        f"📊 إجمالي التبليغات: {total_reports}\n"
+        f"🔔 إجمالي الاشتراكات: {total_subs}\n"
+        f"🕒 آخر تبليغ: {last_report_text}"
+    )
+    await update.message.reply_text(text)
+
+
+async def reset_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+    if user_id != ADMIN_ID:
+        await update.message.reply_text("هذا الأمر مخصص لمالك البوت فقط.")
+        return
+    reset_all_data()
+    await update.message.reply_text("تم مسح كل التبليغات والاشتراكات ✅")
 
 
 # ---------- التعامل مع الأزرار ----------
@@ -263,6 +331,14 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     region = f"{gov_name} - {delegation}"
 
     if action == "report":
+        last_time = get_last_user_report_time(region, user_id)
+        if last_time and (datetime.now() - last_time) < timedelta(minutes=REPORT_COOLDOWN_MINUTES):
+            remaining = REPORT_COOLDOWN_MINUTES - int((datetime.now() - last_time).total_seconds() // 60)
+            await query.edit_message_text(
+                f"بلّغت على {region} قبل شوي. استنى تقريبًا {remaining} دقيقة قبل ما تبلّغ مرة ثانية بنفس المنطقة."
+            )
+            return
+
         add_report(region, user_id)
         await query.edit_message_text(
             f"تم تسجيل تبليغك: انقطاع بـ {region} ✅\nشكرًا على المساهمة!"
@@ -312,6 +388,8 @@ def main():
     app.add_handler(CommandHandler("report", report_command))
     app.add_handler(CommandHandler("status", status_command))
     app.add_handler(CommandHandler("subscribe", subscribe_command))
+    app.add_handler(CommandHandler("health", health_command))
+    app.add_handler(CommandHandler("reset", reset_command))
     app.add_handler(CallbackQueryHandler(button_callback))
 
     logger.info("البوت اشتغل...")
