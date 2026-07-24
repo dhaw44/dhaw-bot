@@ -17,7 +17,13 @@ from telegram.ext import (
 
 # ---------- الإعدادات ----------
 
-BOT_TOKEN = os.environ.get("BOT_TOKEN", "8952717534:AAFQ_goWppU-qrzXBmVktDa_INGHfP3nw2w")
+BOT_TOKEN = os.environ.get("BOT_TOKEN")
+if not BOT_TOKEN:
+    raise SystemExit(
+        "خطأ: لازم تحط توكن البوت في متغير بيئة اسمه BOT_TOKEN.\n"
+        "محليًا: set BOT_TOKEN=توكنك (Windows) أو export BOT_TOKEN=توكنك (Mac/Linux)\n"
+        "على Railway: تبويب Variables → أضف BOT_TOKEN"
+    )
 
 ADMIN_ID = 7775375745  # صاحب البوت - المخول باستخدام /reset
 REPORT_COOLDOWN_MINUTES = 10  # أقل مدة بين تبليغين لنفس المستخدم بنفس المنطقة
@@ -36,8 +42,8 @@ GOVERNORATES = {
               "برج العامري", "الجديدة", "البطان"],
     "نابل": ["نابل", "قربة", "منزل تميم", "دار شعبان الفهري", "بني خيار",
              "الحمامات", "بوعرقوب", "سليمان", "منزل بوزلفة", "قليبية",
-             "الميدة", "هوارية", "تاكلسة", "الوسلاتية", "بني خلاد", "زاوية جديدي"],
-    "زغوان": ["زغوان", "الفحص", "ناصر الله", "بئر مشارقة", "الزريبة", "صواف"],
+             "الميدة", "هوارية", "تاكلسة", "بني خلاد", "زاوية جديدي"],
+    "زغوان": ["زغوان", "الفحص", "بئر مشارقة", "الزريبة", "صواف"],
     "بنزرت": ["بنزرت الشمالية", "بنزرت الجنوبية", "جرزونة", "ماطر", "سجنان",
               "جومين", "غار الملح", "رأس الجبل", "العالية", "منزل جميل",
               "عين قرمة", "تينجة", "منزل بورقيبة"],
@@ -51,8 +57,8 @@ GOVERNORATES = {
     "سليانة": ["سليانة الشمالية", "سليانة الجنوبية", "بوعرادة", "الروحية",
                "كسرى", "برقو", "مكثر", "الكريب", "قعفور", "سيدي بورويس"],
     "القيروان": ["القيروان الشمالية", "القيروان الجنوبية", "الشبيكة", "حفوز",
-                 "نصر الله", "الوسلاتية", "الشراردة", "السبيخة", "بوحجلة",
-                 "حاجب العيون"],
+                 "نصر الله", "الوسلاتية", "الشراردة", "السبيخة",
+                 "بوحجلة", "حاجب العيون"],
     "القصرين": ["القصرين الشمالية", "القصرين الجنوبية", "سبيطلة", "فوسانة",
                 "فريانة", "تالة", "حيدرة", "جدليان", "ماجل بلعباس", "سبيبة", "الشعاب"],
     "سيدي بوزيد": ["سيدي بوزيد الشرقية", "سيدي بوزيد الغربية", "جلمة",
@@ -70,14 +76,14 @@ GOVERNORATES = {
              "الرديف", "المظيلة", "السند", "القصر", "بلخير"],
     "صفاقس": ["صفاقس المدينة", "صفاقس الغربية", "صفاقس الجنوبية", "ساقية الزيت",
               "ساقية الدائر", "عقارب", "جبنيانة", "الحنشة", "بئر علي بن خليفة",
-              "منزل شاكر", "طينة"],
+              "منزل شاكر", "ثينة"],
     "المهدية": ["المهدية", "بومرداس", "الجم", "أولاد الشامخ", "السواسي",
                 "ملولش", "شربان", "هبيرة", "الشابة", "قصور الساف", "سيدي علوان"],
     "المنستير": ["المنستير", "ساحلين", "البقالطة", "جمال", "بنبلة", "زرمدين",
-                 "الوردانين", "طبلبة", "قصور هلال", "خنيس", "موناقية", "مساكن"],
+                 "الوردانين", "طبلبة", "قصور هلال", "خنيس", "موناقية"],
     "سوسة": ["سوسة المدينة", "سوسة الجنوبية", "سوسة رياض", "سوسة جوهرة",
              "حمام سوسة", "أكودة", "القلعة الكبرى", "الزاوية القصيبة الثريات",
-             "بوفيشة", "النفيضة", "القلعة الصغرى", "سيدي بوعلي", "كندار"],
+             "بوفيشة", "النفيضة", "القلعة الصغرى", "سيدي بوعلي", "كندار", "مساكن"],
 }
 
 GOV_LIST = list(GOVERNORATES.keys())
@@ -101,9 +107,15 @@ def init_db():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             region TEXT NOT NULL,
             user_id INTEGER NOT NULL,
+            username TEXT,
             timestamp TEXT NOT NULL
         )
     """)
+    # ترحيل: إضافة عمود username لو ناقص بقاعدة بيانات قديمة
+    c.execute("PRAGMA table_info(reports)")
+    columns = [row[1] for row in c.fetchall()]
+    if "username" not in columns:
+        c.execute("ALTER TABLE reports ADD COLUMN username TEXT")
     c.execute("""
         CREATE TABLE IF NOT EXISTS subscriptions (
             user_id INTEGER NOT NULL,
@@ -115,12 +127,12 @@ def init_db():
     conn.close()
 
 
-def add_report(region: str, user_id: int):
+def add_report(region: str, user_id: int, username: str = None):
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute(
-        "INSERT INTO reports (region, user_id, timestamp) VALUES (?, ?, ?)",
-        (region, user_id, datetime.now().isoformat()),
+        "INSERT INTO reports (region, user_id, username, timestamp) VALUES (?, ?, ?, ?)",
+        (region, user_id, username, datetime.now().isoformat()),
     )
     conn.commit()
     conn.close()
@@ -197,6 +209,19 @@ def get_stats():
     last_report = row[0] if row else None
     conn.close()
     return total_reports, total_subs, last_report
+
+
+def get_recent_reports_with_names(limit: int = 15):
+    """آخر التبليغات مع اسم المستخدم - لاستخدام المالك فقط"""
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute(
+        "SELECT region, username, user_id, timestamp FROM reports ORDER BY timestamp DESC LIMIT ?",
+        (limit,),
+    )
+    rows = c.fetchall()
+    conn.close()
+    return rows
 
 
 def reset_all_data():
@@ -304,6 +329,22 @@ async def reset_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("تم مسح كل التبليغات والاشتراكات ✅")
 
 
+async def reports_detail_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+    if user_id != ADMIN_ID:
+        await update.message.reply_text("هذا الأمر مخصص لمالك البوت فقط.")
+        return
+    rows = get_recent_reports_with_names(limit=15)
+    if not rows:
+        await update.message.reply_text("لا يوجد أي تبليغ حتى الآن.")
+        return
+    lines = ["آخر 15 تبليغ:"]
+    for region, username, uid, ts in rows:
+        dt = datetime.fromisoformat(ts)
+        lines.append(f"- {region} | @{username} (ID: {uid}) | {dt.strftime('%Y-%m-%d %H:%M')}")
+    await update.message.reply_text("\n".join(lines))
+
+
 # ---------- التعامل مع الأزرار ----------
 
 async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -331,6 +372,7 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     region = f"{gov_name} - {delegation}"
 
     if action == "report":
+        username = query.from_user.username or query.from_user.first_name or "مجهول"
         last_time = get_last_user_report_time(region, user_id)
         if last_time and (datetime.now() - last_time) < timedelta(minutes=REPORT_COOLDOWN_MINUTES):
             remaining = REPORT_COOLDOWN_MINUTES - int((datetime.now() - last_time).total_seconds() // 60)
@@ -339,7 +381,7 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
             return
 
-        add_report(region, user_id)
+        add_report(region, user_id, username)
         await query.edit_message_text(
             f"تم تسجيل تبليغك: انقطاع بـ {region} ✅\nشكرًا على المساهمة!"
         )
@@ -390,6 +432,7 @@ def main():
     app.add_handler(CommandHandler("subscribe", subscribe_command))
     app.add_handler(CommandHandler("health", health_command))
     app.add_handler(CommandHandler("reset", reset_command))
+    app.add_handler(CommandHandler("reports_detail", reports_detail_command))
     app.add_handler(CallbackQueryHandler(button_callback))
 
     logger.info("البوت اشتغل...")
