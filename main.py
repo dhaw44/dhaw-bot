@@ -76,7 +76,7 @@ GOVERNORATES = {
              "الرديف", "المظيلة", "السند", "القصر", "بلخير"],
     "صفاقس": ["صفاقس المدينة", "صفاقس الغربية", "صفاقس الجنوبية", "ساقية الزيت",
               "ساقية الدائر", "عقارب", "جبنيانة", "الحنشة", "بئر علي بن خليفة",
-              "منزل شاكر", "ثينة"],
+              "منزل شاكر", "طينة"],
     "المهدية": ["المهدية", "بومرداس", "الجم", "أولاد الشامخ", "السواسي",
                 "ملولش", "شربان", "هبيرة", "الشابة", "قصور الساف", "سيدي علوان"],
     "المنستير": ["المنستير", "ساحلين", "البقالطة", "جمال", "بنبلة", "زرمدين",
@@ -341,7 +341,8 @@ async def reports_detail_command(update: Update, context: ContextTypes.DEFAULT_T
     lines = ["آخر 15 تبليغ:"]
     for region, username, uid, ts in rows:
         dt = datetime.fromisoformat(ts)
-        lines.append(f"- {region} | @{username} (ID: {uid}) | {dt.strftime('%Y-%m-%d %H:%M')}")
+        name_display = f"@{username}" if username else "غير معروف (بيانات قديمة)"
+        lines.append(f"- {region} | {name_display} (ID: {uid}) | {dt.strftime('%Y-%m-%d %H:%M')}")
     await update.message.reply_text("\n".join(lines))
 
 
